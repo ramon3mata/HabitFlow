@@ -148,4 +148,6 @@ The current authentication design is appropriate for a local portfolio demo, but
 
 ## Contributors
 
-The original HabitFlow academic project was built by **Eric Garcia**, **Sebastian Artiga**, **Ramon Mata**, **Camila Perez Triana**, and **Israel Valladares**. Ramon Mata was the primary full-stack developer. The subsequent portfolio improvements are described separately above. Original author names and handles remain unchanged in the [commit history](https://github.com/ramon3mata/HabitFlow/commits/main/).
+The original HabitFlow academic project was built by **Eric Garcia**, **Sebastian Artiga**, **Ramon Mata**, **Camila Perez Triana**, and **Israel Valladares**.
+
+Ramon Mata contributed to the academic project as a full-stack developer. Both `ramon3mata` and `Croaton465` are his GitHub accounts. After the academic project, Ramon led the portfolio modernization described above. Original author names and handles remain unchanged in the [commit history](https://github.com/ramon3mata/HabitFlow/commits/main/).
