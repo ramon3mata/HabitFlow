@@ -11,6 +11,32 @@ HabitFlow is a full-stack habit tracker built as a collaborative academic projec
 
 The portfolio preparation keeps the original UI, assets, Git history, and contributors. It updates the dependencies and local setup, moves secrets into environment configuration, corrects API and UI behavior, and adds repeatable tests. It does not claim that these improvements created the original features.
 
+## Application Screenshots
+
+### Dashboard
+
+![HabitFlow dashboard showing three habits, two completed, and a 67% daily progress ring](docs/screenshots/04-dashboard.png)
+
+See today's habits, daily progress, and individual streaks at a glance.
+
+### Homepage
+
+![HabitFlow homepage with links to sign in, create an account, or read the mission](docs/screenshots/01-homepage.png)
+
+Sign in, create an account, or learn more about HabitFlow.
+
+### Habit creation
+
+![Suggested habits and the form for creating a custom habit](docs/screenshots/05-habit-creation.png)
+
+Choose a suggested habit or create your own with a title and an optional description.
+
+### Completion and streaks
+
+![Dashboard showing all three habits complete and a four-day streak for Evening stretch](docs/screenshots/06-completion-and-streaks.png)
+
+Completing Evening stretch updates its streak and brings the day's progress to 100%.
+
 ## Architecture
 
 ```mermaid
