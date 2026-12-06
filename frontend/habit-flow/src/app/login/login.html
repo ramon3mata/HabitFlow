@@ -4,25 +4,27 @@
   <h1>Login</h1>
 
   <!-- Login form -->
-  <form class="signup-form" (ngSubmit)="login()">
+  <form class="signup-form" novalidate (submit)="login($event, username.value, password.value)">
 
     <!-- Username -->
     <div class="input-row">
 
       <input
+        #username
         type="text"
         name="username"
         placeholder="Username"
-        [(ngModel)]="username"
+        autocomplete="username"
+        (input)="refreshValidation()"
         required
-        [class.invalid]="username.length > 0 && username.trim().length === 0"
-        [class.valid]="username.trim().length > 0"
+        [class.invalid]="username.value.length > 0 && username.value.trim().length === 0"
+        [class.valid]="username.value.trim().length > 0"
       />
 
       <!-- Display a checkmark when the username is valid -->
       <span
         class="checkmark"
-        *ngIf="username.trim().length > 0"
+        *ngIf="username.value.trim().length > 0"
       >
         ✅
       </span>
@@ -38,19 +40,21 @@
     <div class="input-row">
 
       <input
+        #password
         type="password"
         name="password"
         placeholder="Password"
-        [(ngModel)]="password"
+        autocomplete="current-password"
+        (input)="refreshValidation()"
         required
-        [class.invalid]="password.length > 0 && password.trim().length === 0"
-        [class.valid]="password.trim().length > 0"
+        [class.invalid]="password.value.length > 0 && password.value.trim().length === 0"
+        [class.valid]="password.value.trim().length > 0"
       />
 
       <!-- Display a checkmark when the password field is not empty -->
       <span
         class="checkmark"
-        *ngIf="password.trim().length > 0"
+        *ngIf="password.value.trim().length > 0"
       >
         ✅
       </span>

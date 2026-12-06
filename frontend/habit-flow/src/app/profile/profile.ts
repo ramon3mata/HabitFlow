@@ -82,10 +82,12 @@ export class ProfileComponent implements OnInit {
   showNotification(message: string, type: string) {
     this.notificationMessage = message;
     this.notificationType = type;
+    this.changeDetector.markForCheck();
 
     setTimeout(() => {
       this.notificationMessage = '';
       this.notificationType = '';
+      this.changeDetector.markForCheck();
     }, 3000);
   }
 

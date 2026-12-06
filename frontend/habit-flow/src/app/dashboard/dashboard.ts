@@ -126,11 +126,12 @@ goToMission() {
   showNotification(message: string, type: string) {
     this.notificationMessage = message;
     this.notificationType = type;
+    this.changeDetectorRef.markForCheck();
 
     setTimeout(() => {
       this.notificationMessage = '';
       this.notificationType = '';
-      this.changeDetectorRef.detectChanges();
+      this.changeDetectorRef.markForCheck();
     }, 3000);
   }
 
@@ -284,25 +285,24 @@ goToMission() {
   confirmDeleteHabit() {
 
     // Exit if no habit has been selected
-    if (!this.habitToDelete) {
+    const habitToDelete = this.habitToDelete;
+    if (!habitToDelete) {
       return;
     }
 
-    this.habitService.deleteHabit(this.habitToDelete.id).subscribe({
+    this.closeDeleteModal();
+    this.habitService.deleteHabit(habitToDelete.id).subscribe({
       next: () => {
 
         // Remove the habit from the displayed list
         this.habits = this.habits.filter(
-          habit => habit.id !== this.habitToDelete.id
+          habit => habit.id !== habitToDelete.id
         );
 
         this.showNotification('Habit removed successfully.', 'success');
-        this.closeDeleteModal();
-        this.changeDetectorRef.detectChanges();
       },
       error: () => {
         this.showNotification('Could not remove habit.', 'error');
-        this.closeDeleteModal();
       }
     });
   }

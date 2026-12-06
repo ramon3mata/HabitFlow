@@ -1,5 +1,5 @@
 // Import Angular's component decorator
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component } from '@angular/core';
 
 // Import Angular modules for forms and common directives
 import { FormsModule } from '@angular/forms';
@@ -24,7 +24,8 @@ export class Signup {
 
   constructor(
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private changeDetector: ChangeDetectorRef
   ) {}
 
   // Stores validation errors
@@ -38,10 +39,12 @@ export class Signup {
   showNotification(message: string, type: string) {
     this.notificationMessage = message;
     this.notificationType = type;
+    this.changeDetector.markForCheck();
 
     setTimeout(() => {
       this.notificationMessage = '';
       this.notificationType = '';
+      this.changeDetector.markForCheck();
     }, 3000);
   }
 

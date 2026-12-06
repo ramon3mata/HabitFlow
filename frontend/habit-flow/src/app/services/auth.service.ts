@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 
 // Import Angular's HTTP client for making API requests
 import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { API_URL } from '../api';
 
 
 // Service responsible for handling user authentication
@@ -12,7 +13,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 export class AuthService {
 
   // Base URL for the authentication API
-  private apiUrl = 'http://127.0.0.1:8000/api/users';
+  private readonly apiUrl = API_URL;
 
   // Inject Angular's HTTP client
   constructor(private http: HttpClient) {}
@@ -27,7 +28,7 @@ export class AuthService {
 
   // Send login credentials and receive an authentication token
   login(credentials: any) {
-    return this.http.post(
+    return this.http.post<{ token: string }>(
       `${this.apiUrl}/login/`,
       credentials
     );
@@ -36,6 +37,10 @@ export class AuthService {
   // Get the saved authentication token
   getToken() {
     return localStorage.getItem('token');
+  }
+
+  setToken(token: string) {
+    localStorage.setItem('token', token);
   }
 
   // Remove the saved authentication token
@@ -48,9 +53,7 @@ export class AuthService {
     const token = this.getToken();
 
     return {
-      headers: new HttpHeaders({
-        Authorization: `Token ${token}`
-      })
+      headers: token ? new HttpHeaders({ Authorization: `Token ${token}` }) : new HttpHeaders()
     };
   }
 

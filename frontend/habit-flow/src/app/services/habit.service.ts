@@ -1,8 +1,10 @@
 // Import Angular's dependency injection decorator
 import { Injectable } from '@angular/core';
 
-// Import Angular's HTTP client and HTTP headers
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+// Import Angular's HTTP client
+import { HttpClient } from '@angular/common/http';
+import { API_URL } from '../api';
+import { AuthService } from './auth.service';
 
 // Import Observable for handling asynchronous API requests
 import { Observable } from 'rxjs';
@@ -15,26 +17,15 @@ import { Observable } from 'rxjs';
 export class HabitService {
 
   // Base URL for all habit endpoints
-  private apiUrl = 'http://127.0.0.1:8000/api/users';
+  private readonly apiUrl = API_URL;
 
-  constructor(private http: HttpClient) {}
-
-  // Attach the user's authentication token to each request
-  private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('token');
-
-    return new HttpHeaders({
-      Authorization: `Token ${token}`
-    });
-  }
+  constructor(private http: HttpClient, private authService: AuthService) {}
 
   // Retrieve all active habits for the logged-in user
   getHabits(): Observable<any> {
     return this.http.get(
       `${this.apiUrl}/habits/`,
-      {
-        headers: this.getHeaders()
-      }
+      this.authService.getAuthHeaders()
     );
   }
 
@@ -43,9 +34,7 @@ export class HabitService {
     return this.http.post(
       `${this.apiUrl}/habits/`,
       habit,
-      {
-        headers: this.getHeaders()
-      }
+      this.authService.getAuthHeaders()
     );
   }
 
@@ -56,9 +45,7 @@ export class HabitService {
       {
         completed: completed
       },
-      {
-        headers: this.getHeaders()
-      }
+      this.authService.getAuthHeaders()
     );
   }
 
@@ -67,9 +54,7 @@ export class HabitService {
     return this.http.put(
       `${this.apiUrl}/habits/${id}/update/`,
       habit,
-      {
-        headers: this.getHeaders()
-      }
+      this.authService.getAuthHeaders()
     );
   }
 
@@ -77,9 +62,7 @@ export class HabitService {
   deleteHabit(id: number): Observable<any> {
     return this.http.delete(
       `${this.apiUrl}/habits/${id}/delete/`,
-      {
-        headers: this.getHeaders()
-      }
+      this.authService.getAuthHeaders()
     );
   }
 }

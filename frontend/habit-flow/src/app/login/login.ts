@@ -1,8 +1,7 @@
 // Import Angular's component decorator
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component } from '@angular/core';
 
-// Import Angular modules for forms and common directives
-import { FormsModule } from '@angular/forms';
+// Import Angular's common directives
 import { CommonModule } from '@angular/common';
 
 // Import Angular routing utilities
@@ -15,45 +14,41 @@ import { AuthService } from '../services/auth.service';
 // Handles user login
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })
 export class Login {
-
-  // Store the user's login credentials
-  username: string = '';
-  password: string = '';
 
   // Store the login response message
   response: string = '';
 
   constructor(
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private changeDetector: ChangeDetectorRef
   ) {}
 
+  refreshValidation() {
+    this.changeDetector.markForCheck();
+  }
+
   // Authenticate the user and navigate to the dashboard
-  login() {
+  login(event: SubmitEvent, username: string, password: string) {
+    event.preventDefault();
 
     // Ensure both fields contain a value
-    if (!this.username.trim() || !this.password.trim()) {
+    if (!username.trim() || !password.trim()) {
       this.response = 'Please enter your username and password.';
       return;
     }
 
-    // Create the login request object
-    const credentials = {
-      username: this.username,
-      password: this.password
-    };
-
     // Send the login request to the backend
-    this.authService.login(credentials).subscribe({
+    this.authService.login({ username, password }).subscribe({
 
       // Save the authentication token and redirect on success
-      next: (response: any) => {
-        localStorage.setItem('token', response.token);
+      next: (response) => {
+        this.authService.setToken(response.token);
         this.response = 'Login successful';
         this.router.navigate(['/dashboard']);
       },
@@ -61,6 +56,7 @@ export class Login {
       // Display an error message if login fails
       error: () => {
         this.response = 'Invalid username or password';
+        this.changeDetector.markForCheck();
       }
 
     });

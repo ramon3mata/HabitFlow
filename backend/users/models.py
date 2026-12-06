@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 # Import Django's built-in model classes
 from django.db import models
 
@@ -18,11 +20,11 @@ class Habit(models.Model):
     # Optional description providing additional details
     description = models.TextField(blank=True)
 
-    # Indicates whether the habit has been completed for the current day
+    # Stored completion flag; use completion_state() for today's status.
     completed = models.BooleanField(default=False)
 
     # Stores the last date the habit was completed
-    # Used for daily resets and streak calculations
+    # Used for daily rollover and streak calculations
     last_completed_date = models.DateField(
         null=True,
         blank=True
@@ -37,6 +39,21 @@ class Habit(models.Model):
 
     # Automatically stores when the habit was created
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def completion_state(self, today):
+        """Return today's completion, most recent completion date, and active streak."""
+        last_date = self.last_completed_date
+        if not last_date or not self.streak:
+            return False, None, 0
+
+        # Older versions kept today's date after undoing today's completion.
+        if last_date == today and not self.completed:
+            last_date -= timedelta(days=1)
+
+        if last_date < today - timedelta(days=1):
+            return False, last_date, 0
+
+        return self.completed and last_date == today, last_date, self.streak
 
     # Display the habit title when the object is printed
     def __str__(self):

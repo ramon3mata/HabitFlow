@@ -3,4 +3,9 @@
 *.pyc
 __pycache__/
 db.sqlite3
-backend/.env
+db.sqlite3-*
+.env
+.env.*
+!.env.example
+/backend/staticfiles/
+/.idea/

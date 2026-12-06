@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 # Import Django's built-in User model
 from django.contrib.auth.models import User
+from django.utils import timezone
 
 # Import the Habit model
 from .models import Habit
@@ -24,6 +25,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             'email',
             'password'
         ]
+        extra_kwargs = {'email': {'required': True, 'allow_blank': False}}
 
     # Validate the password
     def validate_password(self, value):
@@ -170,13 +172,38 @@ class ProfileSerializer(serializers.ModelSerializer):
         if new_password:
             instance.set_password(new_password)
 
-        instance.save()
+        updated_fields = list(validated_data)
+        if new_password:
+            updated_fields.append('password')
+        instance.save(update_fields=updated_fields)
 
         return instance
 
 
 # Serializer used for creating and retrieving habits
 class HabitSerializer(serializers.ModelSerializer):
+
+    def validate_title(self, value):
+        if not isinstance(self.initial_data['title'], str):
+            raise serializers.ValidationError('Habit title must be a string.')
+        return value
+
+    def update(self, instance, validated_data):
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(update_fields=validated_data.keys())
+        return instance
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        today = self.context.get('today') or timezone.localdate()
+        completed, last_date, streak = instance.completion_state(today)
+        data['completed'] = completed
+        data['last_completed_date'] = (
+            self.fields['last_completed_date'].to_representation(last_date) if last_date else None
+        )
+        data['streak'] = streak
+        return data
 
     class Meta:
         # Model associated with this serializer

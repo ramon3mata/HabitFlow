@@ -1,4 +1,4 @@
-# Import timedelta for streak calculations
+from collections.abc import Mapping
 from datetime import timedelta
 
 # Django authentication and date utilities
@@ -40,14 +40,20 @@ class LoginView(APIView):
 
     # Authenticate the user and return an authentication token
     def post(self, request):
+        if not isinstance(request.data, Mapping):
+            return Response({'error': 'Invalid credentials'}, status=status.HTTP_401_UNAUTHORIZED)
+
         username = request.data.get('username')
         password = request.data.get('password')
 
-        user = authenticate(username=username, password=password)
+        if not isinstance(username, str) or not isinstance(password, str):
+            return Response({'error': 'Invalid credentials'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        user = authenticate(request=request, username=username, password=password)
 
         if user:
             # Create a token if one does not already exist
-            token, created = Token.objects.get_or_create(user=user)
+            token, _ = Token.objects.get_or_create(user=user)
 
             return Response(
                 {'token': token.key},
@@ -110,65 +116,24 @@ class HabitListCreateView(APIView):
 
     # Return all active habits for the logged-in user
     def get(self, request):
-        today = timezone.localdate()
+        habits = Habit.objects.filter(user=request.user, active=True)
+        serializer = HabitSerializer(habits, many=True, context={'today': timezone.localdate()})
+        return Response(serializer.data)
 
-        habits = Habit.objects.filter(
-            user=request.user,
-            active=True
-        )
-
-        # Reset completed habits at the start of a new day
-        for habit in habits:
-            if habit.last_completed_date != today and habit.completed:
-                habit.completed = False
-                habit.save()
-
-        serializer = HabitSerializer(habits, many=True)
-
-        return Response(
-            serializer.data,
-            status=status.HTTP_200_OK
-        )
-
-    # Create a new habit for the logged-in user
     def post(self, request):
+        serializer = HabitSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
-        # Remove leading and trailing spaces from the title
-        title = request.data.get('title', '').strip()
-
-        if not title:
-            return Response(
-                {'error': 'Habit title is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Prevent duplicate active habits (case-insensitive)
-        duplicate = Habit.objects.filter(
-            user=request.user,
-            title__iexact=title,
-            active=True
-        ).exists()
-
-        if duplicate:
+        if Habit.objects.filter(
+            user=request.user, title__iexact=serializer.validated_data['title'], active=True
+        ).exists():
             return Response(
                 {'error': 'You already have this habit'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        serializer = HabitSerializer(data=request.data)
-
-        if serializer.is_valid():
-            serializer.save(user=request.user)
-
-            return Response(
-                serializer.data,
-                status=status.HTTP_201_CREATED
-            )
-
-        return Response(
-            serializer.errors,
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        serializer.save(user=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 # Handles completing and undoing habits
@@ -181,98 +146,56 @@ class HabitCompleteView(APIView):
     # Update the completion status of a habit
     def post(self, request, habit_id):
 
-        today = timezone.localdate()
-        yesterday = today - timedelta(days=1)
-
-        # Desired completion state sent from Angular
-        completed = request.data.get('completed')
-
-        if completed is None:
+        completed = request.data.get('completed') if isinstance(request.data, Mapping) else None
+        if not isinstance(completed, bool):
             return Response(
-                {'error': 'Completed status is required'},
+                {'error': 'Completed must be true or false'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Ensure the habit belongs to the logged-in user
-        try:
-            habit = Habit.objects.get(
-                id=habit_id,
-                user=request.user,
-                active=True
-            )
+        requested_day = timezone.localdate()
+        owned_habit = Habit.objects.filter(pk=habit_id, user=request.user, active=True)
+        while True:
+            habit = owned_habit.first()
+            if habit is None:
+                return Response({'error': 'Habit not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        except Habit.DoesNotExist:
-            return Response(
-                {'error': 'Habit not found'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        # Mark the habit as completed
-        if completed is True:
-
-            # Prevent completing an already completed habit
-            if habit.completed:
-                serializer = HabitSerializer(habit)
-
+            # A read or retry can cross midnight. Never apply an older date to a newer snapshot.
+            today = timezone.localdate()
+            done_today, last_date, streak = habit.completion_state(today)
+            if done_today == completed:
+                break
+            if today != requested_day:
                 return Response(
-                    serializer.data,
-                    status=status.HTTP_200_OK
+                    {'error': 'The day changed. Reload your habits and try again.'},
+                    status=status.HTTP_409_CONFLICT
                 )
 
-            # Continue the streak if yesterday was completed
-            if habit.last_completed_date == today:
-                habit.streak += 1
-
-            elif habit.last_completed_date == yesterday:
-                habit.streak += 1
-                habit.last_completed_date = today
-
-            # Otherwise start a new streak
+            yesterday = today - timedelta(days=1)
+            if completed:
+                changes = {
+                    'completed': True,
+                    'last_completed_date': today,
+                    'streak': streak + 1 if last_date == yesterday else 1,
+                }
             else:
-                habit.streak = 1
-                habit.last_completed_date = today
+                previous_streak = max(0, streak - 1)
+                changes = {
+                    'completed': False,
+                    'last_completed_date': yesterday if previous_streak else None,
+                    'streak': previous_streak,
+                }
 
-            habit.completed = True
-            habit.save()
+            # Apply the transition only if the completion fields we read are still current.
+            # A simultaneous request then retries with the latest values rather than incrementing twice.
+            if owned_habit.filter(
+                completed=habit.completed, last_completed_date=habit.last_completed_date, streak=habit.streak
+            ).update(**changes):
+                for field, value in changes.items():
+                    setattr(habit, field, value)
+                break
 
-            serializer = HabitSerializer(habit)
-
-            return Response(
-                serializer.data,
-                status=status.HTTP_200_OK
-            )
-
-        # Undo a completed habit
-        if completed is False:
-
-            # Ignore the request if already incomplete
-            if not habit.completed:
-                serializer = HabitSerializer(habit)
-
-                return Response(
-                    serializer.data,
-                    status=status.HTTP_200_OK
-                )
-
-            habit.completed = False
-
-            # Reduce the streak if today's completion is undone
-            if habit.last_completed_date == today and habit.streak > 0:
-                habit.streak -= 1
-
-            habit.save()
-
-            serializer = HabitSerializer(habit)
-
-            return Response(
-                serializer.data,
-                status=status.HTTP_200_OK
-            )
-
-        return Response(
-            {'error': 'Completed must be true or false'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        return Response(HabitSerializer(habit, context={'today': today}).data)
 
 
 # Handles updating a habit's title and description
@@ -298,42 +221,19 @@ class HabitUpdateView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        # Remove leading and trailing spaces from the title
-        title = request.data.get('title', '').strip()
+        serializer = HabitSerializer(habit, data=request.data)
+        serializer.is_valid(raise_exception=True)
 
-        if not title:
-            return Response(
-                {'error': 'Habit title is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Prevent renaming to another active habit's title (case-insensitive)
-        duplicate = Habit.objects.filter(
-            user=request.user,
-            title__iexact=title,
-            active=True
-        ).exclude(id=habit_id).exists()
-
-        if duplicate:
+        if Habit.objects.filter(
+            user=request.user, title__iexact=serializer.validated_data['title'], active=True
+        ).exclude(id=habit_id).exists():
             return Response(
                 {'error': 'You already have this habit'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        serializer = HabitSerializer(habit, data=request.data, partial=True)
-
-        if serializer.is_valid():
-            serializer.save()
-
-            return Response(
-                serializer.data,
-                status=status.HTTP_200_OK
-            )
-
-        return Response(
-            serializer.errors,
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        serializer.save()
+        return Response(serializer.data)
 
 
 # Handles soft deletion of habits
@@ -361,7 +261,7 @@ class HabitDeleteView(APIView):
 
         # Soft delete the habit
         habit.active = False
-        habit.save()
+        habit.save(update_fields=['active'])
 
         return Response(
             {'message': 'Habit removed successfully'},
